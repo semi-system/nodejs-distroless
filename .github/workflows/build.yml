@@ -12,6 +12,9 @@ permissions:
   packages: write
   id-token: write
 
+env:
+  TRIVY_VERSION: "0.76.1"
+
 jobs:
   # Build and scan AMD64 images on Ubuntu 24.04.
   # Publish immutable digests before applying latest and <sha>-<date> tags.
@@ -57,13 +60,39 @@ jobs:
           cache-from: type=gha
           cache-to: type=gha,mode=max
 
+      # builder dựa trên Wolfi nên Trivy đọc được CVE gói OS. runtime dựa trên
+      # Baseless (ID=baseless) nên `trivy image` chỉ dùng cho secret; CVE của
+      # các thư viện Wolfi trong runtime được quét ở bước SBOM bên dưới.
       - name: Vulnerability gate (Trivy)
         uses: aquasecurity/trivy-action@master
         with:
           image-ref: local/node-scan:${{ matrix.node }}-${{ matrix.flavor }}
+          scanners: ${{ matrix.flavor == 'runtime' && 'secret' || 'vuln,secret' }}
+          version: v${{ env.TRIVY_VERSION }}
           severity: UNKNOWN,LOW,MEDIUM,HIGH,CRITICAL
           ignore-unfixed: false
           exit-code: '1'
+
+      - name: Install pinned Trivy
+        if: matrix.flavor == 'runtime'
+        run: |
+          mkdir -p .tools/bin .tools/downloads
+          curl -fsSL "https://github.com/aquasecurity/trivy/releases/download/v${TRIVY_VERSION}/trivy_${TRIVY_VERSION}_Linux-64bit.tar.gz" -o .tools/downloads/trivy.tar.gz
+          echo "c7cbe3137fb8a48a17574bede3dd6beb16742d1e9772929940fc90082c39d9c0  .tools/downloads/trivy.tar.gz" | sha256sum -c -
+          tar -xzf .tools/downloads/trivy.tar.gz -C .tools/bin trivy
+
+      - name: CVE gate for bundled Wolfi libraries (Trivy SBOM)
+        if: matrix.flavor == 'runtime'
+        run: |
+          set -euo pipefail
+          id="$(docker create local/node-scan:${{ matrix.node }}-runtime)"
+          mkdir -p dist
+          docker cp "${id}:/usr/share/baseless-sbom/node-libs.installed" dist/node-libs.installed
+          docker rm "${id}" >/dev/null
+          python3 scripts/apk_db_sbom.py --db dist/node-libs.installed -o dist/node-libs.cdx.json
+          .tools/bin/trivy sbom --exit-code 1 \
+            --severity UNKNOWN,LOW,MEDIUM,HIGH,CRITICAL \
+            dist/node-libs.cdx.json
 
       - name: Login to GHCR
         if: github.ref == format('refs/heads/{0}', github.event.repository.default_branch)

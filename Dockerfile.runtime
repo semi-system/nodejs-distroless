@@ -32,6 +32,29 @@ RUN mkdir -p /out/usr/bin /out/usr/lib && \
     done && \
     test -n "$(ls /out/usr/lib)"
 
+# The copied libraries come from Wolfi packages but carry no package record, so
+# no scanner could see them. Record the owning packages' APK entries in a
+# separate file (not the live APK database) for CI to scan, and fail the build
+# if node starts needing a library this list does not cover.
+RUN set -eu; \
+    for library in /out/usr/lib/*; do \
+      case "${library##*/}" in \
+        libstdc++.so.*|libgcc_s.so.*) ;; \
+        *) echo "unexpected library ${library##*/}: add its Wolfi package to the SBOM list" >&2; exit 1 ;; \
+      esac; \
+    done; \
+    mkdir -p /out/usr/share/baseless-sbom; \
+    awk -v RS='' -v ORS='\n\n' ' \
+      { \
+        package = ""; \
+        for (field = 1; field <= NF; field++) { \
+          if ($field ~ /^P:/) { package = substr($field, 3); break; } \
+        } \
+        if (package == "libstdc++" || package == "libgcc") print; \
+      } \
+    ' /lib/apk/db/installed > /out/usr/share/baseless-sbom/node-libs.installed; \
+    test "$(grep -c '^P:' /out/usr/share/baseless-sbom/node-libs.installed)" -ge 2
+
 FROM baseless-runtime
 COPY --from=build /out/ /
 WORKDIR /app
