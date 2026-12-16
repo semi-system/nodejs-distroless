@@ -71,6 +71,7 @@ jobs:
           version: v${{ env.TRIVY_VERSION }}
           severity: UNKNOWN,LOW,MEDIUM,HIGH,CRITICAL
           ignore-unfixed: false
+          trivyignores: .trivyignore.yaml
           exit-code: '1'
 
       - name: Install pinned Trivy
