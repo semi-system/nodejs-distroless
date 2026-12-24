@@ -118,3 +118,24 @@ for spec in $NPM_DEPENDENCY_OVERRIDES; do
   esac
   (fetch_deps "$out/node_modules/$name")
 done
+
+# npm is written for tar 7. When the override moved it to tar 8, send npm's own
+# calls through the adapter. Once npm depends on tar 8 itself this is skipped,
+# and the adapter can be deleted.
+bundled="$(jq -r '.dependencies.tar' "$out/package.json")"
+installed="$(jq -r .version "$out/node_modules/tar/package.json")"
+case "$bundled $installed" in
+  "^7."*" 7."*) ;;
+  "^7."*" "*)
+    adapter="$out/node_modules/tar7-compat"
+    mkdir -p "$adapter"
+    cp "$TAR7_COMPAT" "$adapter/index.js"
+    find "$out" \( -path "$out/node_modules/tar" -o -path "$adapter" \) -prune -o \
+      -type f -name '*.js' -exec grep -lE "require\\(['\"]tar['\"]\\)" {} + > "$work/tar-users"
+    test -s "$work/tar-users"
+    while read -r file; do
+      sed -i -E "s/require\\(['\"]tar['\"]\\)/require('tar7-compat')/" "$file"
+      echo "tar 7 adapter: ${file#"$out"/}"
+    done < "$work/tar-users"
+    ;;
+esac
