@@ -113,7 +113,6 @@ docker debug <container>
 | Shell / package manager | none | none | busybox + apk | bash + apt |
 | Runs as non-root | yes | variant | no (default) | no (default) |
 | libc | glibc (Baseless) | glibc (Debian) | musl | glibc (Debian) |
-| Passes strict all-severity CVE gate | yes | typically no (Debian unfixed CVEs) | varies | no |
 | Rebuild cadence | nightly | Google's schedule | on Node release | on Node release |
 
 `gcr.io/distroless` is excellent; the practical difference is CVE hygiene —
