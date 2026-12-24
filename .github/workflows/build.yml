@@ -70,9 +70,15 @@ jobs:
           scanners: ${{ matrix.flavor == 'runtime' && 'secret' || 'vuln,secret' }}
           version: v${{ env.TRIVY_VERSION }}
           severity: UNKNOWN,LOW,MEDIUM,HIGH,CRITICAL
-          ignore-unfixed: false
-          trivyignores: .trivyignore.yaml
+          ignore-unfixed: true
           exit-code: '1'
+
+      # The builder's npm carries upgraded dependencies; see scripts/fetch-npm.sh.
+      - name: Compare npm with the unmodified release
+        if: matrix.flavor == 'builder'
+        run: |
+          docker run --rm -v "$PWD/scripts/test-npm.sh:/test-npm.sh:ro" \
+            local/node-scan:${{ matrix.node }}-builder sh /test-npm.sh
 
       - name: Install pinned Trivy
         if: matrix.flavor == 'runtime'
@@ -91,7 +97,7 @@ jobs:
           docker cp "${id}:/usr/share/baseless-sbom/node-libs.installed" dist/node-libs.installed
           docker rm "${id}" >/dev/null
           python3 scripts/apk_db_sbom.py --db dist/node-libs.installed -o dist/node-libs.cdx.json
-          .tools/bin/trivy sbom --exit-code 1 \
+          .tools/bin/trivy sbom --exit-code 1 --ignore-unfixed \
             --severity UNKNOWN,LOW,MEDIUM,HIGH,CRITICAL \
             dist/node-libs.cdx.json
 

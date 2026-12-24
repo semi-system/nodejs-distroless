@@ -13,7 +13,7 @@ builder uses [Chainguard Wolfi](https://github.com/wolfi-dev) for its
 toolchain, while the runtime uses
 [Baseless](https://github.com/morningstar-sudo/baseless). Every image is rebuilt
 **nightly**, scanned with **Trivy under a strict gate** (build fails on any
-CVE of any severity, including unfixed), and published to GitHub Container
+CVE of any severity that has a fix), and published to GitHub Container
 Registry (ghcr.io).
 
 ## Available images
@@ -59,10 +59,9 @@ arguments directly (`CMD ["server.js"]` runs `node server.js`).
   nothing else. No `/bin/sh`, no busybox, no apk. An attacker who gains code
   execution inside the container has no shell and no package manager.
 - **Non-root by default.** Runs as `nonroot` (uid 65532).
-- **Zero-CVE target, enforced.** CI uses a strict Trivy gate: the pipeline
-  fails on *any* CVE — every severity, unfixed included. Debian- and
-  Alpine-based images can rarely pass such a gate; the minimal Baseless runtime
-  keeps the scanned surface small.
+- **No fixable CVEs, enforced.** CI uses a strict Trivy gate: the pipeline
+  fails on any CVE that has a fix, at every severity. CVEs without a fix do not
+  block a release. The minimal Baseless runtime keeps the scanned surface small.
 - **Nightly rebuilds.** Fresh Wolfi packages and Baseless runtime every night — no waiting for a
   human to cut a release after a CVE lands.
 - **Builder/runtime ABI compatibility.** Native addons are compiled against
@@ -74,8 +73,15 @@ arguments directly (`CMD ["server.js"]` runs `node server.js`).
 The npm bundled with Node.js carries dependencies with known CVEs, so the
 builder replaces it at build time (`scripts/fetch-npm.sh`): the newest npm 12
 release, with the bundled dependencies listed in `NPM_DEPENDENCY_OVERRIDES`
-upgraded to their newest release in the same major. Every tarball must match
-the registry integrity hash and carry a valid npm registry signature.
+upgraded to their newest release in the same major, or in the major given as
+`NAME@MAJOR`. Every tarball must match the registry integrity hash and carry a
+valid npm registry signature.
+
+npm 12 is written for tar 7, but several tar CVEs are only fixed in tar 8, which
+has a different API. The builder therefore ships tar 8 and a small adapter
+(`scripts/tar7-compat.js`) for npm's own calls. CI runs `scripts/test-npm.sh` in
+the image to check that `npm pack`, `install`, `ci` and `diff` give the same
+result as the unmodified npm release.
 
 **npm 12 blocks package install scripts by default** — `npm install` succeeds
 but native addons are silently left uncompiled. Approve the packages that need
@@ -134,7 +140,7 @@ Pin the immutable `<git-sha>-<DDMMYYYY>` tag, or pin by digest
 **How are the images built?**
 GitHub Actions (`.github/workflows/build.yml`): a 2×2 matrix
 (Node 22/24 × builder/runtime) builds each Dockerfile, scans with Trivy — failing on any
-finding — then pushes to ghcr.io.
+fixable finding — then pushes to ghcr.io.
 
 ## License
 

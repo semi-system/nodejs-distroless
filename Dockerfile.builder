@@ -8,11 +8,13 @@ FROM node:${NODE_MAJOR}-bookworm-slim AS node
 FROM cgr.dev/chainguard/wolfi-base:latest AS npm
 ARG CACHE_BUST=local
 ARG NPM_MAJOR=12
-ARG NPM_DEPENDENCY_OVERRIDES="ip-address undici glob@14 minimatch@11"
+ARG NPM_DEPENDENCY_OVERRIDES="ip-address undici glob@14 minimatch@11 postcss-selector-parser tar@8"
 COPY scripts/fetch-npm.sh /usr/local/bin/fetch-npm
+COPY scripts/tar7-compat.js /usr/local/share/tar7-compat.js
 RUN test -n "$CACHE_BUST" && \
     apk add --no-cache ca-certificates curl jq openssl && \
     NPM_MAJOR="$NPM_MAJOR" NPM_DEPENDENCY_OVERRIDES="$NPM_DEPENDENCY_OVERRIDES" \
+    TAR7_COMPAT=/usr/local/share/tar7-compat.js \
       sh /usr/local/bin/fetch-npm /npm
 
 FROM cgr.dev/chainguard/wolfi-base:latest
