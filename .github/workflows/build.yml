@@ -6,7 +6,7 @@ on:
   pull_request:
     branches: [main]
   schedule:
-    - cron: "0 15 * * *" # 22:00 VN nightly
+    - cron: "0 16 * * *" # 23:00 VN nightly, an hour after baseless
   workflow_dispatch:
 
 permissions:
