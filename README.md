@@ -26,7 +26,7 @@ Registry (ghcr.io).
 | `ghcr.io/morningstar-sudo/nodejs-distroless-24-runtime` | 24.x | baseless-glibc | ~208 MB | node binary + shared libs only |
 
 **Tags:** every build publishes `<git-sha>-<DDMMYYYY>` (immutable, pin this in
-production) and `latest`. A scheduled rebuild runs every night at 15:00 UTC to
+production) and `latest`. A scheduled rebuild runs every night at 16:00 UTC to
 pick up the latest Node.js patch release, patched Wolfi packages and the
 latest Baseless runtime, so `latest` is at most one nightly rebuild behind
 current dependencies. CI fails if the official `node` image is behind the
