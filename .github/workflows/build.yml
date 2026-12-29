@@ -3,6 +3,8 @@ name: build
 on:
   push:
     branches: [main]
+  pull_request:
+    branches: [main]
   schedule:
     - cron: "0 15 * * *" # 22:00 VN nightly
   workflow_dispatch:
@@ -13,7 +15,9 @@ permissions:
   id-token: write
 
 env:
-  TRIVY_VERSION: "0.76.1"
+  # renovate: datasource=github-release-attachments depName=aquasecurity/trivy
+  TRIVY_VERSION: "v0.76.1"
+  TRIVY_SHA256: "c7cbe3137fb8a48a17574bede3dd6beb16742d1e9772929940fc90082c39d9c0"
 
 jobs:
   # Build and scan AMD64 images on Ubuntu 24.04.
@@ -68,7 +72,7 @@ jobs:
         with:
           image-ref: local/node-scan:${{ matrix.node }}-${{ matrix.flavor }}
           scanners: ${{ matrix.flavor == 'runtime' && 'secret' || 'vuln,secret' }}
-          version: v${{ env.TRIVY_VERSION }}
+          version: ${{ env.TRIVY_VERSION }}
           severity: UNKNOWN,LOW,MEDIUM,HIGH,CRITICAL
           ignore-unfixed: true
           exit-code: '1'
@@ -84,8 +88,8 @@ jobs:
         if: matrix.flavor == 'runtime'
         run: |
           mkdir -p .tools/bin .tools/downloads
-          curl -fsSL "https://github.com/aquasecurity/trivy/releases/download/v${TRIVY_VERSION}/trivy_${TRIVY_VERSION}_Linux-64bit.tar.gz" -o .tools/downloads/trivy.tar.gz
-          echo "c7cbe3137fb8a48a17574bede3dd6beb16742d1e9772929940fc90082c39d9c0  .tools/downloads/trivy.tar.gz" | sha256sum -c -
+          curl -fsSL "https://github.com/aquasecurity/trivy/releases/download/${TRIVY_VERSION}/trivy_${TRIVY_VERSION#v}_Linux-64bit.tar.gz" -o .tools/downloads/trivy.tar.gz
+          echo "${TRIVY_SHA256}  .tools/downloads/trivy.tar.gz" | sha256sum -c -
           tar -xzf .tools/downloads/trivy.tar.gz -C .tools/bin trivy
 
       - name: CVE gate for bundled Wolfi libraries (Trivy SBOM)
