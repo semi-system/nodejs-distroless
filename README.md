@@ -1,6 +1,6 @@
 # Distroless Node.js Docker Images — Node 22 & 24 on Baseless (Zero-CVE, Nightly Rebuilds)
 
-[![build](https://github.com/morningstar-sudo/nodejs-distroless/actions/workflows/build.yml/badge.svg)](https://github.com/morningstar-sudo/nodejs-distroless/actions/workflows/build.yml)
+[![build](https://github.com/semi-system/nodejs-distroless/actions/workflows/build.yml/badge.svg)](https://github.com/semi-system/nodejs-distroless/actions/workflows/build.yml)
 ![Node 22](https://img.shields.io/badge/node-22-brightgreen)
 ![Node 24](https://img.shields.io/badge/node-24-brightgreen)
 ![Base: Baseless](https://img.shields.io/badge/base-Baseless-blueviolet)
@@ -11,7 +11,7 @@ package manager, non-root) for Node.js 22 and 24. Node.js itself is the
 official release binary taken from the Docker Official `node` image. The
 builder uses [Chainguard Wolfi](https://github.com/wolfi-dev) for its
 toolchain, while the runtime uses
-[Baseless](https://github.com/morningstar-sudo/baseless). Every image is rebuilt
+[Baseless](https://github.com/semi-system/baseless). Every image is rebuilt
 **nightly**, scanned with **Trivy under a strict gate** (build fails on any
 CVE of any severity that has a fix), and published to GitHub Container
 Registry (ghcr.io).
@@ -20,10 +20,10 @@ Registry (ghcr.io).
 
 | Image | Node.js | Base | Size | Contents |
 |---|---|---|---|---|
-| `ghcr.io/morningstar-sudo/nodejs-distroless-22-builder` | 22.x | wolfi-base | ~1 GB | node, npm, node-gyp, gcc, make, python-3, git |
-| `ghcr.io/morningstar-sudo/nodejs-distroless-24-builder` | 24.x | wolfi-base | ~1 GB | node, npm, node-gyp, gcc, make, python-3, git |
-| `ghcr.io/morningstar-sudo/nodejs-distroless-22-runtime` | 22.x | baseless-glibc | ~205 MB | node binary + shared libs only |
-| `ghcr.io/morningstar-sudo/nodejs-distroless-24-runtime` | 24.x | baseless-glibc | ~208 MB | node binary + shared libs only |
+| `ghcr.io/semi-system/nodejs-distroless-22-builder` | 22.x | wolfi-base | ~1 GB | node, npm, node-gyp, gcc, make, python-3, git |
+| `ghcr.io/semi-system/nodejs-distroless-24-builder` | 24.x | wolfi-base | ~1 GB | node, npm, node-gyp, gcc, make, python-3, git |
+| `ghcr.io/semi-system/nodejs-distroless-22-runtime` | 22.x | baseless-glibc | ~205 MB | node binary + shared libs only |
+| `ghcr.io/semi-system/nodejs-distroless-24-runtime` | 24.x | baseless-glibc | ~208 MB | node binary + shared libs only |
 
 **Tags:** every build publishes `<git-sha>-<DDMMYYYY>` (immutable, pin this in
 production) and `latest`. A scheduled rebuild runs every night at 16:00 UTC to
@@ -37,13 +37,13 @@ newest patch release on nodejs.org.
 Multi-stage Dockerfile — compile with the builder, ship the distroless runtime:
 
 ```dockerfile
-FROM ghcr.io/morningstar-sudo/nodejs-distroless-22-builder:latest AS build
+FROM ghcr.io/semi-system/nodejs-distroless-22-builder:latest AS build
 WORKDIR /app
 COPY package*.json ./
 RUN npm ci --omit=dev
 COPY . .
 
-FROM ghcr.io/morningstar-sudo/nodejs-distroless-22-runtime:latest
+FROM ghcr.io/semi-system/nodejs-distroless-22-runtime:latest
 COPY --from=build /app /app
 CMD ["server.js"]
 ```
@@ -55,7 +55,7 @@ arguments directly (`CMD ["server.js"]` runs `node server.js`).
 
 - **Truly distroless runtime.** The runtime stage copies only the `node`
   binary and its shared libraries (collected via `ldd`) onto
-  `ghcr.io/morningstar-sudo/baseless-glibc` — a base with glibc, CA certificates and
+  `ghcr.io/semi-system/baseless-glibc` — a base with glibc, CA certificates and
   nothing else. No `/bin/sh`, no busybox, no apk. An attacker who gains code
   execution inside the container has no shell and no package manager.
 - **Non-root by default.** Runs as `nonroot` (uid 65532).
